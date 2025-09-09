@@ -1,4 +1,4 @@
-import './App.css'
+
 import hackathonGraphic from './assets/hackathon-graphic.svg'
 import naverLogo from './assets/naver-logo.svg'
 
@@ -12,6 +12,10 @@ function App() {
           <p className="hello">Xin chào! 안녕하세요!</p>
           <p className="subtitle">Hello World</p>
         </div>
+
+        <h1 className="p-3 text-red-500">
+          Hello world!
+        </h1>
       </div>
       
       <img className="graphic" src={hackathonGraphic} alt="" />
