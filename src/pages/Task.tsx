@@ -1,5 +1,5 @@
 
-import { useState } from "react"
+import { useRef, useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -16,8 +16,19 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Clock, BookOpen, Users, Target, Plus, CheckCircle2, AlertCircle, Search, Edit, Trash2 } from "lucide-react"
+import {
+  Clock, BookOpen, Users, Target, Plus, CheckCircle2, AlertCircle, Search, Edit, Trash2, X,
+  Calendar,
+  MoreHorizontal,
+  ArrowRight, Star
+} from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import Header from "@/_components/Header"
+import { useSelector, useDispatch } from "react-redux";
+import type { RootState } from "../store/store"
+import { addTask, toggleComplete, deleteTask, updateTask } from "../slice/TaskSlice";
+import type { Task } from "../slice/TaskSlice";
+
 
 // Mock data for tasks
 const initialTasks = [
@@ -32,6 +43,7 @@ const initialTasks = [
     completed: false,
     type: "assignment",
     estimatedHours: 4,
+    listStep: [],
   },
   {
     id: 2,
@@ -44,6 +56,7 @@ const initialTasks = [
     completed: true,
     type: "presentation",
     estimatedHours: 6,
+    listStep: [],
   },
   {
     id: 3,
@@ -56,6 +69,7 @@ const initialTasks = [
     completed: false,
     type: "report",
     estimatedHours: 3,
+    listStep: [],
   },
   {
     id: 4,
@@ -68,6 +82,7 @@ const initialTasks = [
     completed: true,
     type: "homework",
     estimatedHours: 2,
+    listStep: [],
   },
   {
     id: 5,
@@ -80,6 +95,7 @@ const initialTasks = [
     completed: false,
     type: "project",
     estimatedHours: 20,
+    listStep: [],
   },
   {
     id: 6,
@@ -92,6 +108,7 @@ const initialTasks = [
     completed: false,
     type: "exam",
     estimatedHours: 8,
+    listStep: [],
   },
 ]
 
@@ -113,26 +130,49 @@ const taskTypes = [
   { value: "exam", label: "Kiểm tra" },
 ]
 
+interface ContextMenuState {
+  show: boolean;
+  x: number;
+  y: number;
+  task: Task | null;
+}
+
 export default function Task() {
-  const [tasks, setTasks] = useState(initialTasks)
+  // const [tasks, setTasks] = useState(initialTasks)
   const [searchTerm, setSearchTerm] = useState("")
   const [filterSubject, setFilterSubject] = useState("all")
   const [filterPriority, setFilterPriority] = useState("all")
   const [filterStatus, setFilterStatus] = useState("all")
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
-  const [editingTask, setEditingTask] = useState(null)
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>({ show: false, x: 0, y: 0, task: null })
+  const contextMenuRef = useRef<HTMLDivElement>(null)
+  const tasks = useSelector((state: RootState) => state.tasks.tasks ?? []);
+  const dispatch = useDispatch();
   const [newTask, setNewTask] = useState({
     title: "",
     description: "",
     subject: "",
-    priority: "medium",
+    priority: "",
     dueDate: "",
-    type: "assignment",
+    type: "",
     estimatedHours: 1,
+    listStep: [],
   })
 
+  useEffect(() => {
+    const handleClickOutside = (event: any) => {
+      if (contextMenuRef.current && !contextMenuRef.current.contains(event.target)) {
+        setContextMenu({ show: false, x: 0, y: 0, task: null })
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
   // Filter tasks based on search and filters
-  const filteredTasks = tasks.filter((task) => {
+  const filteredTasks = (tasks || []).filter((task) => {
     const matchesSearch =
       task.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       task.description.toLowerCase().includes(searchTerm.toLowerCase())
@@ -147,31 +187,29 @@ export default function Task() {
   })
 
   const handleAddTask = () => {
-    const task = {
-      id: Date.now(),
-      ...newTask,
-      subjectName: subjects.find((s) => s.code === newTask.subject)?.name || "",
-      completed: false,
-    }
-    setTasks([...tasks, task])
-    setNewTask({
-      title: "",
-      description: "",
-      subject: "",
-      priority: "medium",
-      dueDate: "",
-      type: "assignment",
-      estimatedHours: 1,
-    })
+    dispatch(
+      addTask({
+        id: Date.now(),
+        title: newTask.title,
+        description: newTask.description,
+        dueDate: newTask.dueDate,
+        priority: newTask.priority,
+        completed: false,
+        type: newTask.type,
+        subject: newTask.subject,
+        subjectName: subjects.find((s) => s.code === newTask.subject)?.name || "",
+        estimatedHours: newTask.estimatedHours,
+      })
+    );
     setIsAddDialogOpen(false)
   }
 
   const handleToggleComplete = (taskId: number) => {
-    setTasks(tasks.map((task) => (task.id === taskId ? { ...task, completed: !task.completed } : task)))
+    dispatch(toggleComplete(taskId));
   }
 
   const handleDeleteTask = (taskId: number) => {
-    setTasks(tasks.filter((task) => task.id !== taskId))
+    dispatch(deleteTask(taskId));
   }
 
   const getPriorityColor = (priority: string) => {
@@ -208,166 +246,198 @@ export default function Task() {
     return diffDays
   }
 
+  const handleTaskClick = (task: Task) => {
+    setSelectedTask(task)
+    setContextMenu({ show: false, x: 0, y: 0, task: null })
+  }
+
+  const handleRightClick = (e: React.MouseEvent, task: Task) => {
+    e.preventDefault()
+    setContextMenu({
+      show: true,
+      x: e.clientX,
+      y: e.clientY,
+      task: task,
+    })
+  }
+
+  const handleContextMenuAction = (action: any, task: Task | null) => {
+    if (!task) return
+    
+    switch (action) {
+      case "addToMyDay":
+        console.log("Add to My Day:", task.title)
+        break
+      case "markImportant":
+        console.log("Mark as important:", task.title)
+        break
+      case "markCompleted":
+        handleToggleComplete(task.id)
+        break
+      case "dueToday":
+        const today = new Date().toISOString().split("T")[0]
+        updateSelectedTask({
+          ...task,
+          dueDate: today
+        })
+        break
+      case "dueTomorrow":
+        const tomorrow = new Date()
+        tomorrow.setDate(tomorrow.getDate() + 1)
+        const tomorrowStr = tomorrow.toISOString().split("T")[0]
+        updateSelectedTask({
+          ...task,
+          dueDate: tomorrowStr
+        })
+        break
+      case "delete":
+        handleDeleteTask(task.id)
+        break
+    }
+    setContextMenu({ show: false, x: 0, y: 0, task: null })
+  }
+
+  const updateSelectedTask = (updates: any) => {
+    if (selectedTask) {
+      const updatedTask = { ...selectedTask, ...updates }
+      dispatch(updateTask(updatedTask))
+      setSelectedTask(updates)
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                  <BookOpen className="w-5 h-5 text-primary-foreground" />
-                </div>
-                <h1 className="text-xl font-bold text-foreground">StudySync</h1>
-              </div>
-              <nav className="hidden md:flex items-center gap-6">
-                <a href="/dashboard" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Dashboard
-                </a>
-                <a href="/tasks" className="text-primary font-medium">
-                  Tasks
-                </a>
-                <a href="#schedule" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Schedule
-                </a>
-                <a href="#analytics" className="text-muted-foreground hover:text-foreground transition-colors">
-                  Analytics
-                </a>
-              </nav>
-            </div>
-            <div className="flex items-center gap-3">
-              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button className="bg-primary hover:bg-primary/90">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Add Task
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[500px]">
-                  <DialogHeader>
-                    <DialogTitle>Add New Task</DialogTitle>
-                    <DialogDescription>Create a new assignment or task to track your progress.</DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                      <Label htmlFor="title">Title</Label>
-                      <Input
-                        id="title"
-                        value={newTask.title}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, title: e.target.value })}
-                        placeholder="Enter task title..."
-                      />
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="description">Description</Label>
-                      <Textarea
-                        id="description"
-                        value={newTask.description}
-                        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNewTask({ ...newTask, description: e.target.value })}
-                        placeholder="Describe the task..."
-                        rows={3}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="subject">Subject</Label>
-                        <Select
-                          value={newTask.subject}
-                          onValueChange={(value: string) => setNewTask({ ...newTask, subject: value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select subject" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {subjects.map((subject) => (
-                              <SelectItem key={subject.code} value={subject.code}>
-                                {subject.code} - {subject.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="type">Type</Label>
-                        <Select value={newTask.type} onValueChange={(value: string) => setNewTask({ ...newTask, type: value })}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {taskTypes.map((type) => (
-                              <SelectItem key={type.value} value={type.value}>
-                                {type.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="priority">Priority</Label>
-                        <Select
-                          value={newTask.priority}
-                          onValueChange={(value: string) => setNewTask({ ...newTask, priority: value })}
-                        >
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="low">Low</SelectItem>
-                            <SelectItem value="medium">Medium</SelectItem>
-                            <SelectItem value="high">High</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="dueDate">Due Date</Label>
-                        <Input
-                          id="dueDate"
-                          type="date"
-                          value={newTask.dueDate}
-                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, dueDate: e.target.value })}
-                        />
-                      </div>
-                    </div>
-                    <div className="grid gap-2">
-                      <Label htmlFor="estimatedHours">Estimated Hours</Label>
-                      <Input
-                        id="estimatedHours"
-                        type="number"
-                        min="1"
-                        max="100"
-                        value={newTask.estimatedHours}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, estimatedHours: Number.parseInt(e.target.value) })}
-                      />
-                    </div>
-                  </div>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-                      Cancel
-                    </Button>
-                    <Button onClick={handleAddTask} disabled={!newTask.title || !newTask.subject}>
-                      Add Task
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-              <Avatar>
-                <AvatarImage src="/placeholder.svg" alt="User" />
-                <AvatarFallback className="bg-secondary text-secondary-foreground">MA</AvatarFallback>
-              </Avatar>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header />
 
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         {/* Page Header */}
         <div className="mb-8">
-          <h2 className="text-3xl font-bold text-foreground mb-2">Task Manager</h2>
-          <p className="text-muted-foreground">Organize and track your assignments, projects, and deadlines</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-3xl font-bold text-foreground mb-2">Task Manager</h2>
+              <p className="text-muted-foreground">Organize and track your assignments, projects, and deadlines</p>
+            </div>
+            <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+              <DialogTrigger asChild className="cursor-pointer">
+                <Button className="bg-primary hover:bg-primary/90">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Task
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Add New Task</DialogTitle>
+                  <DialogDescription>Create a new assignment or task to track your progress.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="title">Title <span className="text-red-500">*</span></Label>
+                    <Input
+                      id="title"
+                      value={newTask.title}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, title: e.target.value })}
+                      placeholder="Enter task title..."
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      value={newTask.description}
+                      onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setNewTask({ ...newTask, description: e.target.value })}
+                      placeholder="Describe the task..."
+                      rows={3}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="subject">Subject</Label>
+                      <Select
+                        value={newTask.subject}
+                        onValueChange={(value: string) => setNewTask({ ...newTask, subject: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select subject" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {subjects.map((subject) => (
+                            <SelectItem key={subject.code} value={subject.code}>
+                              {subject.code} - {subject.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="type">Type</Label>
+                      <Select value={newTask.type} onValueChange={(value: string) => setNewTask({ ...newTask, type: value })}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {taskTypes.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="priority">Priority</Label>
+                      <Select
+                        value={newTask.priority}
+                        onValueChange={(value: string) => setNewTask({ ...newTask, priority: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="low">Low</SelectItem>
+                          <SelectItem value="medium">Medium</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="dueDate">Due Date</Label>
+                      <Input
+                        id="dueDate"
+                        type="date"
+                        value={newTask.dueDate}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, dueDate: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="estimatedHours">Estimated Hours</Label>
+                    <Input
+                      id="estimatedHours"
+                      type="number"
+                      min="1"
+                      max="100"
+                      value={newTask.estimatedHours}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewTask({ ...newTask, estimatedHours: Number.parseInt(e.target.value) })}
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button className="cursor-pointer" variant="outline" onClick={() => setIsAddDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button className="cursor-pointer" onClick={handleAddTask} disabled={!newTask.title || !newTask.subject}>
+                    Add Task
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
+
+
 
         {/* Filters and Search */}
         <div className="mb-6 space-y-4">
@@ -439,95 +509,301 @@ export default function Task() {
               </CardContent>
             </Card>
           ) : (
-            filteredTasks.map((task) => {
-              const daysUntilDue = getDaysUntilDue(task.dueDate)
-              const isOverdue = daysUntilDue < 0
-              const isDueSoon = daysUntilDue <= 2 && daysUntilDue >= 0
+            <div className="flex gap-6">
+              <div className={`${selectedTask ? "flex-1" : "w-full gap-3"}`}>
+                <div className="grid gap-4 cursor-pointer">
+                  {filteredTasks.map((task) => {
+                    const daysUntilDue = getDaysUntilDue(task.dueDate)
+                    const isOverdue = daysUntilDue < 0
+                    const isDueSoon = daysUntilDue <= 2 && daysUntilDue >= 0
 
-              return (
-                <Card
-                  key={task.id}
-                  className={`border-border transition-all hover:shadow-md ${task.completed ? "opacity-75" : ""}`}
-                >
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-4 flex-1">
-                        <button
-                          onClick={() => handleToggleComplete(task.id)}
-                          className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
-                            task.completed
-                              ? "bg-primary border-primary text-primary-foreground"
-                              : "border-muted-foreground hover:border-primary"
-                          }`}
-                        >
-                          {task.completed && <CheckCircle2 className="w-3 h-3" />}
-                        </button>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <h3
-                              className={`font-semibold text-foreground ${
-                                task.completed ? "line-through text-muted-foreground" : ""
-                              }`}
-                            >
-                              {task.title}
-                            </h3>
-                            <div className="flex items-center gap-1">{getTypeIcon(task.type)}</div>
-                          </div>
-                          <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{task.description}</p>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <Badge variant="secondary" className="text-xs">
-                              {task.subject} - {task.subjectName}
-                            </Badge>
-                            <Badge className={`text-xs ${getPriorityColor(task.priority)}`}>
-                              {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
-                            </Badge>
-                            <Badge variant="outline" className="text-xs">
-                              {taskTypes.find((t) => t.value === task.type)?.label}
-                            </Badge>
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="w-3 h-3" />
-                              {task.estimatedHours}h
+                    return (
+                      <Card
+                        key={task.id}
+                        className={`border-border transition-all hover:shadow-md ${task.completed ? "opacity-75" : ""}
+                    ${selectedTask?.id === task.id ? "ring-2 ring-primary" : ""}
+                    
+                    `}
+                        onClick={() => handleTaskClick(task)}
+                        onContextMenu={(e) => handleRightClick(e, task)}
+                      >
+                        <CardContent className="p-6">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex items-start gap-4 flex-1">
+                              <button
+                                onClick={() => handleToggleComplete(task.id)}
+                                className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${task.completed
+                                  ? "bg-primary border-primary text-primary-foreground"
+                                  : "border-muted-foreground hover:border-primary"
+                                  }`}
+                              >
+                                {task.completed && <CheckCircle2 className="w-3 h-3" />}
+                              </button>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <h3
+                                    className={`font-semibold text-foreground ${task.completed ? "line-through text-muted-foreground" : ""
+                                      }`}
+                                  >
+                                    {task.title}
+                                  </h3>
+                                  <div className="flex items-center gap-1">{getTypeIcon(task.type)}</div>
+                                </div>
+                                <p className="text-sm text-muted-foreground mb-3 line-clamp-2">{task.description}</p>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <Badge variant="secondary" className="text-xs">
+                                    {task.subject} - {task.subjectName}
+                                  </Badge>
+                                  <Badge className={`text-xs ${getPriorityColor(task.priority)}`}>
+                                    {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                                  </Badge>
+                                  <Badge variant="outline" className="text-xs">
+                                    {taskTypes.find((t) => t.value === task.type)?.label}
+                                  </Badge>
+                                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Clock className="w-3 h-3" />
+                                    {task.estimatedHours}h
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-2">
+                              <div
+                                className={`text-sm font-medium ${isOverdue ? "text-destructive" : isDueSoon ? "text-accent" : "text-muted-foreground"
+                                  }`}
+                              >
+                                {isOverdue
+                                  ? `Overdue ${Math.abs(daysUntilDue)} days`
+                                  : daysUntilDue === 0
+                                    ? "Due today"
+                                    : daysUntilDue === 1
+                                      ? "Due tomorrow"
+                                      : `Due in ${daysUntilDue} days`}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {new Date(task.dueDate).toLocaleDateString("vi-VN")}
+                              </div>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                  <Edit className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                                  onClick={() => handleDeleteTask(task.id)}
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
                             </div>
                           </div>
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
+              </div>
+              {selectedTask && (
+                <div className="w-96 bg-card border-l border-border transition-all duration-300 ease-out transform 
+                animate-fadeInSlideRight"
+                  style={{
+                    animation: 'fadeInSlideRight 0.5s ease-out forwards'
+                  }}>
+                  <div className="p-6 space-y-6">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-foreground text-lg">Task Details</h3>
+                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => setSelectedTask(null)}>
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div>
+                        <Label className="text-sm font-medium">Title</Label>
+                        <Input
+                          value={selectedTask.title}
+                          onChange={(e) => updateSelectedTask({ title: e.target.value })}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm font-medium">Description</Label>
+                        <Textarea
+                          value={selectedTask.description}
+                          onChange={(e) => updateSelectedTask({ description: e.target.value })}
+                          className="mt-1"
+                          rows={3}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <Label className="text-sm font-medium">Subject</Label>
+                          <Select
+                            value={selectedTask.subject}
+                            onValueChange={(value) => updateSelectedTask({ subject: value })}
+                          >
+                            <SelectTrigger className="mt-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {subjects.map((subject) => (
+                                <SelectItem key={subject.code} value={subject.code}>
+                                  {subject.code}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <Label className="text-sm font-medium">Priority</Label>
+                          <Select
+                            value={selectedTask.priority}
+                            onValueChange={(value) => updateSelectedTask({ priority: value })}
+                          >
+                            <SelectTrigger className="mt-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="low">Low</SelectItem>
+                              <SelectItem value="medium">Medium</SelectItem>
+                              <SelectItem value="high">High</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                       </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <div
-                          className={`text-sm font-medium ${
-                            isOverdue ? "text-destructive" : isDueSoon ? "text-accent" : "text-muted-foreground"
-                          }`}
-                        >
-                          {isOverdue
-                            ? `Overdue ${Math.abs(daysUntilDue)} days`
-                            : daysUntilDue === 0
-                              ? "Due today"
-                              : daysUntilDue === 1
-                                ? "Due tomorrow"
-                                : `Due in ${daysUntilDue} days`}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {new Date(task.dueDate).toLocaleDateString("vi-VN")}
-                        </div>
-                        <div className="flex gap-1">
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <Edit className="w-4 h-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                            onClick={() => handleDeleteTask(task.id)}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
-                        </div>
+
+                      <div>
+                        <Label className="text-sm font-medium">Due Date</Label>
+                        <Input
+                          type="date"
+                          value={selectedTask.dueDate}
+                          onChange={(e) => updateSelectedTask({ dueDate: e.target.value })}
+                          className="mt-1"
+                        />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm font-medium">Estimated Hours</Label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="100"
+                          value={selectedTask.estimatedHours}
+                          onChange={(e) => updateSelectedTask({ estimatedHours: Number.parseInt(e.target.value) })}
+                          className="mt-1"
+                        />
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              )
-            })
+
+                    <div className="space-y-2">
+                      <Button variant="outline" size="sm" className="w-full justify-start bg-transparent">
+                        <Plus className="w-4 h-4 mr-2" />
+                        Add step
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full justify-start bg-transparent"
+                        onClick={() => handleContextMenuAction("addToMyDay", selectedTask)}
+                      >
+                        <Calendar className="w-4 h-4 mr-2" />
+                        Add to My Day
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {contextMenu.show && (
+                <div
+                  ref={contextMenuRef}
+                  className={`
+            fixed bg-popover/95 backdrop-blur-sm border border-border rounded-md shadow-xl py-1 z-50 min-w-[200px]
+            animate-in fade-in slide-in-from-top-2 duration-200
+          `}
+                  style={{
+                    left: contextMenu.x,
+                    top: contextMenu.y,
+                  }}
+                >
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => handleContextMenuAction("addToMyDay", contextMenu.task)}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    Add to My Day
+                    <span className="ml-auto text-xs text-muted-foreground">Ctrl+T</span>
+                  </button>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => handleContextMenuAction("markImportant", contextMenu.task)}
+                  >
+                    <Star className="w-4 h-4" />
+                    Mark as important
+                  </button>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => handleContextMenuAction("markCompleted", contextMenu.task)}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    Mark as completed
+                    <span className="ml-auto text-xs text-muted-foreground">Ctrl+D</span>
+                  </button>
+
+                  <div className="border-t border-border my-1"></div>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => handleContextMenuAction("dueToday", contextMenu.task)}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    Due today
+                  </button>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => handleContextMenuAction("dueTomorrow", contextMenu.task)}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    Due tomorrow
+                  </button>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => console.log("Pick a date")}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    Pick a date
+                  </button>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
+                    onClick={() => console.log("Move task to...")}
+                  >
+                    <ArrowRight className="w-4 h-4" />
+                    Move task to...
+                  </button>
+
+                  <div className="border-t border-border my-1"></div>
+
+                  <button
+                    className="w-full px-3 py-2 text-left text-sm hover:bg-destructive hover:text-destructive-foreground flex items-center gap-2 text-destructive"
+                    onClick={() => handleContextMenuAction("delete", contextMenu.task)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete task
+                    <span className="ml-auto text-xs">Delete</span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
+
         </div>
 
         {/* Summary Stats */}
