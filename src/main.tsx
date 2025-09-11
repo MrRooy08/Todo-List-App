@@ -5,23 +5,30 @@ import './index.css'
 import App from './App.tsx'
 import Task from "./pages/Task"
 import NotFoundPage from "./_components/NotFoundPage"
-
+import { store } from './store/store.tsx'
+import { Provider } from 'react-redux'
+import { PersistGate } from 'redux-persist/integration/react'
+import { persistor } from './store/store.tsx'
 
 const router = createBrowserRouter([
   {
     path: "/",
     element: <App />,
-    errorElement: <NotFoundPage/>
+    errorElement: <NotFoundPage />
   },
   {
     path: "/task",
     element: <Task />,
-    errorElement: <NotFoundPage/>
+    errorElement: <NotFoundPage />
   }
 ]);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RouterProvider router ={router}/>
+    <Provider store={store}>
+      <PersistGate loading={null} persistor={persistor}>
+        <RouterProvider router={router} />
+      </PersistGate>
+    </Provider>
   </StrictMode>
 )
