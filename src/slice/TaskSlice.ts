@@ -33,7 +33,6 @@ const initialState: TasksState = {
     {
       id: 1,
     title: "Học React",
-    description: "Làm xong project quản lý task",
     dueDate: new Date("2025-09-15"),
     priority: "high",
     completed: false,
