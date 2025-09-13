@@ -1,40 +1,37 @@
 
-import { useRef, useState, useEffect } from "react"
+import {useState} from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import {
-  BookOpen, Users, Target, Plus, AlertCircle, Search, Trash2, X,
-  Calendar, ArrowRight, Star, CheckCircle2
+  BookOpen,Plus, Search, 
+  MoreVertical
 } from "lucide-react"
 import Header from "@/_components/Header"
 import TaskList from "@/_components/tasks/TaskList"
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState } from "../store/store"
-import { addTask, toggleComplete, deleteTask, updateTask } from "../slice/TaskSlice";
+import { addTask} from "../slice/TaskSlice";
 import type { Task } from "../slice/TaskSlice";
-import { dateToString, dateToInputValue } from "../lib/dateUtils";
-
-const subjects = [
-  { code: "CTDL", name: "Cấu trúc dữ liệu" },
-  { code: "QLDA", name: "Quản lý dự án" },
-  { code: "MMT", name: "Mạng máy tính" },
-  { code: "TRR", name: "Toán rời rạc" },
-  { code: "LTW", name: "Lập trình Web" },
-  { code: "CSDL", name: "Cơ sở dữ liệu" },
-]
+import { dateToString} from "../lib/dateUtils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useNavigate } from "react-router-dom"
 
 const taskTypes = [
   { value: "assignment", label: "Bài tập" },
@@ -45,15 +42,7 @@ const taskTypes = [
   { value: "exam", label: "Kiểm tra" },
 ]
 
-interface ContextMenuState {
-  show: boolean;
-  x: number;
-  y: number;
-  task: Task | null;
-}
-
 export default function Task() {
-  // const [tasks, setTasks] = useState(initialTasks)
   const [searchTerm, setSearchTerm] = useState("")
   const [filterSubject, setFilterSubject] = useState("all")
   const [filterPriority, setFilterPriority] = useState("all")
@@ -61,6 +50,8 @@ export default function Task() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const tasks = useSelector((state: RootState) => state.tasks.tasks ?? []);
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const subjects = useSelector((state: RootState) => state.subjects.subjects);
   const [newTask, setNewTask] = useState({
     title: "",
     subject: "",
@@ -112,10 +103,26 @@ export default function Task() {
               <h2 className="text-3xl font-bold text-foreground mb-2">Task Manager</h2>
               <p className="text-muted-foreground">Organize and track your assignments, projects, and deadlines</p>
             </div>
-            <Button onClick={() => setIsAddDialogOpen(true)} className="cursor-pointer">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Task
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button onClick={() => setIsAddDialogOpen(true)} className="cursor-pointer">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Task
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="cris" className="p-2 hover:text-primary cursor-pointer">
+                    <MoreVertical className="h-5 w-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-full">
+                  <DropdownMenuLabel>Settings</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => navigate("/setting")}>
+                    ✏️ Manage Categories
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
         {/* Filters and Search */}
