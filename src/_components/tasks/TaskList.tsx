@@ -1,29 +1,19 @@
 import type { Task } from "@/slice/TaskSlice";
 import TaskItem from "./TaskItem";
-import type { MouseEvent } from "react";
-import { useEffect, useRef, useState } from "react";
-import { addTask, toggleComplete, deleteTask, updateTask } from "@/slice/TaskSlice";
-import { useDispatch } from "react-redux";
+import { toggleComplete, deleteTask, updateTask } from "@/slice/TaskSlice";
+import { useDispatch, useSelector } from "react-redux";
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import {
-  BookOpen, Users, Target, Plus, AlertCircle, Search, Trash2, X,
-  Calendar, ArrowRight, Star, CheckCircle2
+    Plus,Trash2, X,
+    Calendar, ArrowRight, Star, CheckCircle2
 } from "lucide-react"
-import { dateToString, dateToInputValue } from "@/lib/dateUtils";
+import { dateToInputValue } from "@/lib/dateUtils";
+import { useRef, useState, useEffect } from "react";
+import type { RootState } from "@/store/store";
 
 
 type TaskListProps = {
@@ -36,15 +26,6 @@ interface ContextMenuState {
   y: number;
   task: Task | null;
 }
-
-const subjects = [
-  { code: "CTDL", name: "Cấu trúc dữ liệu" },
-  { code: "QLDA", name: "Quản lý dự án" },
-  { code: "MMT", name: "Mạng máy tính" },
-  { code: "TRR", name: "Toán rời rạc" },
-  { code: "LTW", name: "Lập trình Web" },
-  { code: "CSDL", name: "Cơ sở dữ liệu" },
-]
 
 const taskTypes = [
   { value: "assignment", label: "Bài tập" },
@@ -61,20 +42,11 @@ export default function TaskList({
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({ show: false, x: 0, y: 0, task: null })
   const contextMenuRef = useRef<HTMLDivElement>(null)
+  const subjects = useSelector((state: RootState) => state.subjects.subjects)
   const [newStepTitle, setNewStepTitle] = useState("")
-  const [tempTitle, setTempTitle] = useState(selectedTask?.title || "");
   const inputRef = useRef<HTMLInputElement>(null);
-  const dispatch = useDispatch();
-  const [newTask, setNewTask] = useState({
-    title: "",
-    subject: "",
-    priority: "",
-    dueDate: new Date(),
-    type: "",
-    estimatedHours: 1,
-    listStep: [],
-  })
 
+  const dispatch = useDispatch();
   useEffect(() => {
     const handleClickOutside = (event: any) => {
       if (contextMenuRef.current && !contextMenuRef.current.contains(event.target)) {

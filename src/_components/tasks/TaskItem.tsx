@@ -72,8 +72,12 @@ function getTypeIcon(type: string) {
 function getDaysUntilDue(dueDate: Date) {
     const today = new Date();
     const due = new Date(dueDate);
-    const diffTime = due.getTime() - today.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const dueStart = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+    
+    const diffTime = dueStart.getTime() - todayStart.getTime();
+    return Math.round(diffTime / (1000 * 60 * 60 * 24));
 }
 
 export type TaskItemProps = {
