@@ -1,12 +1,6 @@
-import React from 'react'
-import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { BookOpen, Plus } from 'lucide-react'
+import { BookOpen } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 function Header() {
   return (
@@ -21,18 +15,21 @@ function Header() {
                 <h1 className="text-xl font-bold text-foreground">StudySync</h1>
               </div>
               <nav className="hidden md:flex items-center gap-6">
-                <a href="/dashboard" className="text-muted-foreground hover:text-foreground transition-colors">
+                <Link to="/dashboard" className="text-primary font-medium hover:text-foreground transition-colors">
                   Dashboard
-                </a>
-                <a href="/tasks" className="text-primary font-medium">
+                </Link>
+                <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
                   Tasks
-                </a>
-                <a href="#schedule" className="text-muted-foreground hover:text-foreground transition-colors">
+                </Link>
+                <Link to="/schedule" className="text-primary font-medium hover:text-foreground transition-colors">
                   Schedule
-                </a>
-                <a href="#analytics" className="text-muted-foreground hover:text-foreground transition-colors">
+                </Link>
+                <Link to="/analytics" className="text-primary font-medium hover:text-foreground transition-colors">
                   Analytics
-                </a>
+                </Link>
+                <Link to="/setting" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Setting
+                </Link>
               </nav>
             </div>
             <div className="flex items-center gap-3">
