@@ -72,21 +72,21 @@ function getTypeIcon(type: string) {
 function getDaysUntilDue(dueDate: Date) {
     const today = new Date();
     const due = new Date(dueDate);
-    
+
     const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
     const dueStart = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-    
+
     const diffTime = dueStart.getTime() - todayStart.getTime();
     return Math.round(diffTime / (1000 * 60 * 60 * 24));
 }
 
 export type TaskItemProps = {
     task: Task;
-    isSelected: boolean;
+    isSelected?: boolean;
     onComplete: (id: number) => void;
     onDelete: (id: number) => void;
-    onSelect: (task: Task) => void;
-    onContextMenu: (e: MouseEvent, task: Task) => void;
+    onSelect?: (task: Task) => void;
+    onContextMenu?: (e: MouseEvent, task: Task) => void;
 };
 
 export default function TaskItem({
@@ -108,8 +108,8 @@ export default function TaskItem({
                 key={task.id}
                 className={`border-border transition-all hover:shadow-md ${task.completed ? "opacity-75" : ""
                     } ${isSelected ? "ring-2 ring-primary" : ""}`}
-                onClick={() => onSelect(task)}
-                onContextMenu={(e) => onContextMenu(e, task)}
+                onClick={() => onSelect?.(task)}
+                onContextMenu={(e) => onContextMenu?.(e, task)}
             >
                 <CardContent className="p-6">
                     <div className="flex items-start justify-between gap-4">
