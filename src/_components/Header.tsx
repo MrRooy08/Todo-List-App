@@ -27,6 +27,9 @@ function Header() {
                 <Link to="/analytics" className="text-primary font-medium hover:text-foreground transition-colors">
                   Analytics
                 </Link>
+                <Link to="/time-tracker" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Time Tracker
+                </Link>
                 <Link to="/setting" className="text-primary font-medium hover:text-foreground transition-colors">
                   Setting
                 </Link>
