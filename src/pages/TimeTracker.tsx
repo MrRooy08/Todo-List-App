@@ -6,31 +6,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog"
-import {
-    BookOpen,
     Play,
     Pause,
     Square,
-    RotateCcw,
     Target,
     TrendingUp,
     Brain,
     Timer,
     BarChart3,
-    CheckCircle2,
+    ChevronDown, ChevronRight, ChevronUp
 } from "lucide-react"
 import Header from "@/_components/Header"
 import { useDispatch, useSelector } from "react-redux"
 import type { RootState } from "@/store/store"
-import { ChevronDown, ChevronRight } from "lucide-react"
 import { deleteTask, toggleComplete, type Task } from "@/slice/TaskSlice"
 import TaskItem from "@/_components/tasks/TaskItem"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -94,6 +82,10 @@ export default function TimeTrackerPage() {
 
     const dispatch = useDispatch();
 
+
+    const increase = () => setInitialTime((prev) => prev + 1);
+    const decrease = () => setInitialTime((prev) => (prev > 15 ? prev - 1 : 15));
+
     // Timer logic
     useEffect(() => {
         if (isTimerRunning && currentTime > 0) {
@@ -102,7 +94,6 @@ export default function TimeTrackerPage() {
             }, 1000)
         } else {
             clearInterval(intervalRef.current)
-
             // Timer completed
             if (currentTime === 0 && isTimerRunning) {
                 handleTimerComplete()
@@ -133,7 +124,6 @@ export default function TimeTrackerPage() {
     }
 
     const handleTimerComplete = () => {
-        setIsTimerRunning(false)
         if (selectedTaskIds.length > 0) {
             selectedTaskIds.forEach(taskId => {
                 dispatch(toggleComplete(taskId));
@@ -250,15 +240,25 @@ export default function TimeTrackerPage() {
                             <CardContent className="text-center space-y-6">
                                 {/* Timer Display */}
                                 <div className="relative">
-                                    <div className="text-6xl md:text-8xl font-mono font-bold text-foreground">
-                                        {formatTime(currentTime)}
+                                    <div className="flex items-center justify-center gap-2 ">
+                                        <div className="text-2xl font-bold border-2 border-border p-2 rounded-md">
+                                            {isTimerRunning ? currentTime : initialTime}
+                                        </div>
+                                        <div className="flex flex-col gap-2">
+                                            <Button onClick={increase} variant="default" className="px-2 py-1 cursor-pointer">
+                                                <ChevronUp size={16} />
+                                            </Button>
+                                            <Button onClick={decrease} variant="default" className="px-2 py-1 cursor-pointer" disabled={initialTime <= 15}>
+                                                <ChevronDown size={16} />
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <div className="mt-4">
-                                        <Progress
-                                            value={((initialTime - currentTime) / initialTime) * 100}
-                                            className="h-2"
-                                        />
-                                    </div>
+                                </div>
+                                <div className="mt-4">
+                                    <Progress
+                                        value={((initialTime - currentTime) / initialTime) * 100}
+                                        className="h-2"
+                                    />
                                 </div>
 
                                 {/* Timer Controls */}
@@ -269,15 +269,17 @@ export default function TimeTrackerPage() {
                                             Start
                                         </Button>
                                     ) : (
-                                        <Button size="lg" onClick={pauseTimer} variant="outline">
-                                            <Pause className="w-5 h-5 mr-2" />
-                                            Pause
-                                        </Button>
+                                        <div className="flex items-center gap-2">
+                                            <Button size="lg" onClick={pauseTimer} variant="outline">
+                                                <Pause className="w-5 h-5 mr-2" />
+                                                Pause
+                                            </Button>
+                                            <Button size="lg" onClick={resetTimer} variant="outline">
+                                                <Square className="w-5 h-5 mr-2" />
+                                                Reset
+                                            </Button>
+                                        </div>
                                     )}
-                                    <Button size="lg" onClick={resetTimer} variant="outline">
-                                        <Square className="w-5 h-5 mr-2" />
-                                        Reset
-                                    </Button>
                                 </div>
 
                                 {/* Pomodoro Counter */}
@@ -291,14 +293,14 @@ export default function TimeTrackerPage() {
                         {/* Task List Section */}
                         <Card className="border-border mb-8">
                             <CardHeader
-                                className="cursor-pointer hover:bg-accent/50 transition-colors rounded-t-lg"
+                                className="cursor-pointer hover:bg-primary/10 transition-colors rounded-t-lg"
                                 onClick={() => setShowTaskList(!showTaskList)}
                             >
                                 <div className="flex items-center justify-between">
                                     <CardTitle className="flex items-center gap-2">
                                         My Tasks
                                     </CardTitle>
-                                    <Button variant="ghost" size="icon">
+                                    <Button variant="default" size="icon">
                                         {showTaskList ?
                                             <ChevronDown className="h-4 w-4" /> :
                                             <ChevronRight className="h-4 w-4" />
