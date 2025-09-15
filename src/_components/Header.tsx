@@ -21,6 +21,7 @@ function Header() {
                 <h1 className="text-xl font-bold text-foreground">StudySync</h1>
               </div>
               <nav className="hidden md:flex items-center gap-6">
+<<<<<<< Updated upstream
                 <a href="/dashboard" className="text-muted-foreground hover:text-foreground transition-colors">
                   Dashboard
                 </a>
@@ -33,6 +34,20 @@ function Header() {
                 <a href="#analytics" className="text-muted-foreground hover:text-foreground transition-colors">
                   Analytics
                 </a>
+=======
+                <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Tasks
+                </Link>
+                <Link to="/time-tracker" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Time Tracker
+                </Link>
+                <Link to="/smart-schedule" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Smart Schedule
+                </Link>
+                <Link to="/setting" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Setting
+                </Link>
+>>>>>>> Stashed changes
               </nav>
             </div>
             <div className="flex items-center gap-3">

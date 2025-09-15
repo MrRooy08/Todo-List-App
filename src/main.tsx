@@ -9,6 +9,12 @@ import { store } from './store/store.tsx'
 import { Provider } from 'react-redux'
 import { PersistGate } from 'redux-persist/integration/react'
 import { persistor } from './store/store.tsx'
+<<<<<<< Updated upstream
+=======
+import Setting from './pages/Setting.tsx'
+import TimeTracker from './pages/TimeTracker.tsx'
+import SmartSchedule from './pages/SmartSchedule.tsx'
+>>>>>>> Stashed changes
 
 const router = createBrowserRouter([
   {
@@ -20,6 +26,24 @@ const router = createBrowserRouter([
     path: "/task",
     element: <Task />,
     errorElement: <NotFoundPage />
+<<<<<<< Updated upstream
+=======
+  },
+  {
+    path: "/setting",
+    element: <Setting />,
+    errorElement: <NotFoundPage />
+  },
+  {
+    path: "/time-tracker",
+    element: <TimeTracker />,
+    errorElement: <NotFoundPage />
+  },
+  {
+    path: "/smart-schedule",
+    element: <SmartSchedule />,
+    errorElement: <NotFoundPage />
+>>>>>>> Stashed changes
   }
 ]);
 

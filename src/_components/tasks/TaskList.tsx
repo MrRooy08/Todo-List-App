@@ -320,9 +320,19 @@ export default function TaskList({
               <div>
                 <Label className="text-sm font-medium">Due Date</Label>
                 <Input
-                  type="date"
-                  value={dateToInputValue(selectedTask.dueDate)}
-                  onChange={(e) => updateSelectedTask({ dueDate: new Date(e.target.value) })}
+                  type="datetime-local"
+                  value={selectedTask.dueDate
+                    ? new Date(selectedTask.dueDate?.getTime() - (selectedTask.dueDate?.getTimezoneOffset() || 0) * 60000)
+                        .toISOString()
+                        .slice(0, 16)
+                    : ''
+                  }
+                  onChange={(e) => {
+                    const date = new Date(e.target.value);
+                    // Adjust for timezone offset
+                    const adjustedDate = date && new Date(date.getTime() + date.getTimezoneOffset() * 60000);
+                    updateSelectedTask({ dueDate: adjustedDate });
+                  }}
                   className="mt-1 bg-white cursor-pointer"
                 />
               </div>
