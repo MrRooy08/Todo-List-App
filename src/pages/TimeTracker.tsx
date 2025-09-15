@@ -10,98 +10,80 @@ import {
     Pause,
     Square,
     Target,
-    TrendingUp,
     Brain,
     Timer,
-    BarChart3,
     ChevronDown, ChevronRight, ChevronUp
 } from "lucide-react"
 import Header from "@/_components/Header"
 import { useDispatch, useSelector } from "react-redux"
 import type { RootState } from "@/store/store"
 import { deleteTask, toggleComplete, type Task } from "@/slice/TaskSlice"
+import { endSession, type CompletedSession, type AppDispatch } from "@/slice/sessionSlice"
 import TaskItem from "@/_components/tasks/TaskItem"
 import { Checkbox } from "@/components/ui/checkbox"
 
-// Mock data for time tracking
-const initialSessions = [
-    {
-        id: 1,
-        subject: "CTDL",
-        subjectName: "Cấu trúc dữ liệu",
-        activity: "Học lý thuyết",
-        duration: 1500, // 25 minutes in seconds
-        date: "2024-01-15",
-        startTime: "09:00",
-        endTime: "09:25",
-        type: "study",
-        completed: true,
-    },
-    {
-        id: 2,
-        subject: "MMT",
-        subjectName: "Mạng máy tính",
-        activity: "Làm bài tập",
-        duration: 1800, // 30 minutes
-        date: "2024-01-15",
-        startTime: "10:00",
-        endTime: "10:30",
-        type: "assignment",
-        completed: true,
-    },
-    {
-        id: 3,
-        subject: "QLDA",
-        subjectName: "Quản lý dự án",
-        activity: "Chuẩn bị thuyết trình",
-        duration: 2700, // 45 minutes
-        date: "2024-01-15",
-        startTime: "14:00",
-        endTime: "14:45",
-        type: "project",
-        completed: true,
-    },
-]
 
 
 export default function TimeTrackerPage() {
-    const [sessions, setSessions] = useState(initialSessions)
     const [selectedTask, setSelectedTask] = useState<Task | null>(null)
     const [isTimerRunning, setIsTimerRunning] = useState(false)
-    const [currentTime, setCurrentTime] = useState(15) // 25 minutes default
+    const [isTimerPausing, setIsTimerPausing] = useState(false)
     const [initialTime, setInitialTime] = useState(15)
-    const [timerMode, setTimerMode] = useState("break")
-    const [dailyGoal, setDailyGoal] = useState(4) // hours
-    const [pomodoroSettings, setPomodoroSettings] = useState(15)
-    const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-    const [completedPomodoros, setCompletedPomodoros] = useState(0)
+    const [currentTime, setCurrentTime] = useState(initialTime) // 15 seconds default for testing
+    const [timerMode, setTimerMode] = useState("work")
+    const [dailyGoal, setDailyGoal] = useState(4 * 60)
     const [selectedTaskIds, setSelectedTaskIds] = useState<number[]>([])
+    const [sessionStartTime, setSessionStartTime] = useState<number | null>(null)
+    const sessionCompletedRef = useRef(false);
+    const [pausedTime, setPausedTime] = useState<number>(0)
+    const [localSession, setLocalSession] = useState<{
+        id: string;
+        startTime: number;
+        endTime: number | null;
+        totalDuration: number;
+        pauseCount: number;
+        totalPauseDuration: number;
+        breakTime: number;
+        listTaskId: number[];
+    } | null>(null)
+
     const intervalRef = useRef<number | undefined>(undefined)
     const tasks = useSelector((state: RootState) => state.tasks.tasks)
+    const completedSessions = useSelector((state: RootState) => state.session.completedSessions || [])
     const audioRef = useRef<HTMLAudioElement>(new Audio('/alarm.mp3'))
 
-    const dispatch = useDispatch();
+    const dispatch = useDispatch<AppDispatch>();
 
 
-    const increase = () => setInitialTime((prev) => prev + 1);
-    const decrease = () => setInitialTime((prev) => (prev > 15 ? prev - 1 : 15));
+    const increase = () => { setInitialTime((prev) => prev + 1); setCurrentTime((prev) => prev + 1) };
+    const decrease = () => { setInitialTime((prev) => (prev > 15 ? prev - 1 : 15)); setCurrentTime((prev) => prev > 15 ? prev - 1 : 15) };
 
-    // Timer logic
     useEffect(() => {
-        if (isTimerRunning && currentTime > 0) {
-            intervalRef.current = setInterval(() => {
-                setCurrentTime((prev) => prev - 1)
+        if (isTimerRunning) {
+            intervalRef.current = window.setInterval(() => {
+                setCurrentTime((prev) => {
+                    if (prev <= 1) {
+                        clearInterval(intervalRef.current)
+                        handleTimerComplete()
+                        return 0
+                    }
+                    return prev - 1
+                })
+
+                // Update local session duration
+                if (sessionStartTime && localSession) {
+                    const duration = Math.floor((Date.now() - localSession.startTime) / 1000) - localSession.totalPauseDuration;
+                    setLocalSession({
+                        ...localSession,
+                        totalDuration: duration > 0 ? duration : 0
+                    });
+                }
             }, 1000)
-        } else {
-            clearInterval(intervalRef.current)
-            // Timer completed
-            if (currentTime === 0 && isTimerRunning) {
-                handleTimerComplete()
-            }
         }
 
         return () => clearInterval(intervalRef.current)
-    }, [isTimerRunning, currentTime])
+    }, [isTimerRunning, sessionStartTime, localSession])
+
 
     // Handle task completion
     const handleToggleComplete = (taskId: number) => {
@@ -113,7 +95,10 @@ export default function TimeTrackerPage() {
     // Handle task selection for session
     const handleTaskSelect = (taskId: number, isChecked: boolean) => {
         if (isChecked) {
-            setSelectedTaskIds(prev => [...prev, taskId])
+            // Add to selected tasks if not already selected
+            if (!selectedTaskIds.includes(taskId)) {
+                setSelectedTaskIds(prev => [...prev, taskId])
+            }
         } else {
             setSelectedTaskIds(prev => prev.filter(id => id !== taskId))
         }
@@ -123,91 +108,131 @@ export default function TimeTrackerPage() {
         dispatch(deleteTask(taskId));
     }
 
-    const handleTimerComplete = () => {
-        if (selectedTaskIds.length > 0) {
-            selectedTaskIds.forEach(taskId => {
-                dispatch(toggleComplete(taskId));
-            });
-            setSelectedTaskIds([]);
+    const handleTimerComplete = async () => {
+        if (sessionCompletedRef.current) return;
+        sessionCompletedRef.current = true;
+        const isBreak = timerMode === 'break';
+
+        if (!isBreak) {
+            // Only process task completion and session saving for work sessions
+            if (selectedTaskIds.length > 0) {
+                selectedTaskIds.forEach(taskId => {
+                    dispatch(toggleComplete(taskId));
+                });
+            }
+
+            // End the current work session and save to Redux
+            if (localSession) {
+                const now = Date.now();
+                const totalDuration = initialTime;
+
+                const completedSession = {
+                    ...localSession,
+                    endTime: now,
+                    totalDuration,
+                    breakTime: Math.floor(totalDuration / 20) * 5, // 5 seconds break for every 20 seconds of work
+                };
+
+                // Dispatch to Redux
+                dispatch(endSession(completedSession));
+            }
         }
 
+        // Play completion sound
         if (audioRef.current) {
-            audioRef.current.play().catch(() => {
-            });
+            try {
+                await audioRef.current.play();
+            } catch (error) {
+                console.error('Error playing sound:', error);
+            }
+        }
+
+        if (isBreak) {
+            // Reset timer completely after break
+            resetTimer();
+        } else {
+            // Switch to break mode
+            const newMode = 'break';
+            setTimerMode(newMode);
+            setCurrentTime(30); // 30 seconds break
+            setLocalSession(null);
+            setSessionStartTime(null);
+            setPausedTime(0);
+            setSelectedTaskIds([]);
+            sessionCompletedRef.current = false; // có thể reset sau khi bắt đầu session mới
         }
     }
 
     const startTimer = () => {
-        setIsTimerRunning(true)
+        if (!sessionStartTime) {
+            // Create local session instead of dispatching to Redux
+            const newSession = {
+                id: Date.now().toString(),
+                startTime: Date.now(),
+                endTime: null,
+                totalDuration: 0,
+                pauseCount: 0,
+                totalPauseDuration: 0,
+                breakTime: 0,
+                listTaskId: selectedTaskIds,
+            };
+            setLocalSession(newSession);
+            setSessionStartTime(Date.now());
+            sessionCompletedRef.current = false;
+            setPausedTime(0);
+        } else if (localSession) {
+            // Handle resuming from pause
+            const pauseDuration = (initialTime - currentTime);
+            setLocalSession({
+                ...localSession,
+                pauseCount: localSession.pauseCount,
+                totalPauseDuration: localSession.totalPauseDuration + (pauseDuration || 0),
+            });
+        }
+        setIsTimerRunning(true);
     }
 
     const pauseTimer = () => {
-        setIsTimerRunning(false)
+        setIsTimerRunning(false);
+        setIsTimerPausing(true);
+        if (sessionStartTime && localSession) {
+            const pauseDuration = initialTime - currentTime;
+            setLocalSession({
+                ...localSession,
+                pauseCount: localSession.pauseCount + (pauseDuration > 0 ? 1 : 0),
+                totalPauseDuration: localSession.totalPauseDuration + (pauseDuration > 0 ? pauseDuration : 0),
+            });
+        }
     }
 
     const resetTimer = () => {
-        setIsTimerRunning(false)
-        setCurrentTime(initialTime)
+        setIsTimerRunning(false);
+        setIsTimerPausing(false);
+        setTimerMode('work');
+        setCurrentTime(initialTime);
+        setSessionStartTime(null);
+        setPausedTime(0);
+        setLocalSession(null);
     }
-
-    const formatTime = (seconds: number) => {
-        const mins = Math.floor(seconds / 60)
-        const secs = seconds % 60
-        return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
-    }
-
     const getTodayStats = () => {
-        const today = new Date().toISOString().split("T")[0]
-        const todaySessions = sessions.filter(s => s.date === today)
-        const totalMinutes = todaySessions.reduce((sum, session) => sum + Math.floor(session.duration / 60), 0)
-        const totalHours = totalMinutes / 60
+        const todaySessions = completedSessions.length;
+        const totalSeconds = completedSessions.reduce((sum, session) => sum + Math.floor(session.totalDuration), 0);
 
         return {
-            sessions: todaySessions.length,
-            totalHours: totalHours.toFixed(1),
-            subjects: [...new Set(todaySessions.map(s => s.subject))].length,
-            progress: Math.min((totalHours / dailyGoal) * 100, 100),
+            sessions: todaySessions + (localSession ? 1 : 0),
+            totalSeconds: totalSeconds,
+            progress: Math.min((totalSeconds / dailyGoal), 1),
         }
-    }
-
-    const getWeeklyStats = () => {
-        const weekAgo = new Date()
-        weekAgo.setDate(weekAgo.getDate() - 7)
-
-        const weekSessions = sessions.filter(s => new Date(s.date) >= weekAgo)
-        const totalMinutes = weekSessions.reduce((sum, session) => sum + Math.floor(session.duration / 60), 0)
-
-        return {
-            sessions: weekSessions.length,
-            totalHours: (totalMinutes / 60).toFixed(1),
-            avgPerDay: (totalMinutes / 60 / 7).toFixed(1),
-        }
-    }
-
-    const getSubjectBreakdown = () => {
-        const today = new Date().toISOString().split("T")[0]
-        const todaySessions = sessions.filter(s => s.date === today)
-
-        const breakdown: Record<string, number> = {}
-        todaySessions.forEach(session => {
-            const subject = session.subjectName || session.subject
-            if (!breakdown[subject]) {
-                breakdown[subject] = 0
-            }
-            breakdown[subject] += Math.floor(session.duration / 60)
-        })
-
-        return Object.entries(breakdown).map(([subject, minutes]) => ({
-            subject,
-            minutes,
-            hours: (minutes / 60).toFixed(1),
-        }))
     }
 
     const todayStats = getTodayStats()
-    const weeklyStats = getWeeklyStats()
-    const subjectBreakdown = getSubjectBreakdown()
-    const [showTaskList, setShowTaskList] = useState(false)
+    const [showTaskList, setShowTaskList] = useState<string | null>(null);
+
+    console.log(completedSessions);
+
+    const toggleTaskList = (id: string) => {
+        setShowTaskList(prev => prev === id ? null : id);
+    };
 
     return (
         <div className="min-h-screen bg-background">
@@ -285,7 +310,10 @@ export default function TimeTrackerPage() {
                                 {/* Pomodoro Counter */}
                                 <div className="flex items-center justify-center gap-2">
                                     <span className="text-sm text-muted-foreground">Completed today:</span>
-                                    <Badge variant="secondary">{completedPomodoros} pomodoros</Badge>
+                                    <Badge variant="secondary">
+                                        {isTimerRunning || isTimerPausing ? "In progress" : getTodayStats().sessions}
+                                        {isTimerRunning || isTimerPausing ? "" : " pomodoros"}
+                                    </Badge>
                                 </div>
                             </CardContent>
                         </Card>
@@ -294,21 +322,21 @@ export default function TimeTrackerPage() {
                         <Card className="border-border mb-8">
                             <CardHeader
                                 className="cursor-pointer hover:bg-primary/10 transition-colors rounded-t-lg"
-                                onClick={() => setShowTaskList(!showTaskList)}
+                                onClick={() => toggleTaskList("tasks")}
                             >
                                 <div className="flex items-center justify-between">
                                     <CardTitle className="flex items-center gap-2">
                                         My Tasks
                                     </CardTitle>
                                     <Button variant="default" size="icon">
-                                        {showTaskList ?
+                                        {showTaskList === "tasks" ?
                                             <ChevronDown className="h-4 w-4" /> :
                                             <ChevronRight className="h-4 w-4" />
                                         }
                                     </Button>
                                 </div>
                             </CardHeader>
-                            {showTaskList && (
+                            {showTaskList === "tasks" && (
                                 <CardContent className="p-6">
                                     <div className="space-y-4 cursor-pointer">
                                         {tasks.map((task) => (
@@ -353,7 +381,70 @@ export default function TimeTrackerPage() {
                                 <CardTitle>Recent Sessions</CardTitle>
                                 <CardDescription>Your latest study sessions</CardDescription>
                             </CardHeader>
-                            <CardContent>
+                            <CardContent className="space-y-4">
+                                {completedSessions.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground text-center py-4">
+                                        No completed sessions yet. Start a session to see it here.
+                                    </p>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {completedSessions.map((session: CompletedSession, index: number) => (
+                                            <div key={session.id} className="border rounded-lg">
+                                                <div className="flex items-center justify-between p-3">
+                                                    <div className="space-y-1">
+                                                        <p className="text-sm font-medium flex items-center text-secondary">
+                                                            <Timer className="w-4 h-4 mr-1" /> Session
+                                                        </p>
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Date Start: {new Date(session.startTime).toLocaleString()}
+                                                        </p>
+                                                    </div>
+                                                    <div className="text-right">
+                                                        <p className="text-sm font-medium">
+                                                            {Math.floor(session.totalDuration / 60)}m {session.totalDuration % 60}s
+                                                        </p>
+                                                        <p className="text-xs text-muted-foreground font-bold">
+                                                            {session.pauseCount} pause(s)
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                {session.listTaskId?.length > 0 && (
+                                                    <div className="p-4">
+                                                        <div className="p-2 gap-3 flex cursor-pointer" onClick={() => toggleTaskList(session.id)}>
+                                                            <p className="font-bold">List Task Completed
+                                                            </p>
+                                                            <span className="text-blue-500">{tasks.filter(task => session.listTaskId?.includes(task.id)).length >= 1 ? tasks.filter(task => session.listTaskId?.includes(task.id)).length : ""}</span>
+                                                            <Button variant="default" size="small" className="cursor-pointer">
+                                                                {showTaskList === session.id ?
+                                                                    <ChevronDown className="h-4 w-4" /> :
+                                                                    <ChevronRight className="h-4 w-4" />
+                                                                }
+                                                            </Button>
+                                                        </div>
+                                                        <div className="flex flex-col gap-3">
+                                                            {
+                                                                tasks
+                                                                    .filter(task => session.listTaskId?.includes(task.id))
+                                                                    .map((task) => (
+                                                                        <div key={session.id}>
+                                                                            {showTaskList === session.id && (
+                                                                                <CardContent>
+                                                                                    <TaskItem
+                                                                                        key={task.id}
+                                                                                        task={task}
+                                                                                    />
+                                                                                </CardContent>
+                                                                            )}
+                                                                        </div>
+                                                                    ))
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     </div>
@@ -372,72 +463,18 @@ export default function TimeTrackerPage() {
                                 <div>
                                     <div className="flex justify-between text-sm mb-2">
                                         <span>Daily Goal</span>
-                                        <span>{todayStats.totalHours}h / {dailyGoal}h</span>
+                                        <span>{todayStats.totalSeconds}s / {dailyGoal}s</span>
                                     </div>
-                                    <Progress value={todayStats.progress} />
+                                    <Progress value={todayStats.progress * 100} className="h-2" />
                                 </div>
-                                <div className="grid grid-cols-2 gap-4 text-center">
+                                <div className="grid grid-cols-1 gap-4 text-center">
                                     <div>
-                                        <div className="text-2xl font-bold text-foreground">{todayStats.sessions}</div>
+                                        <div className="text-2xl font-bold text-foreground">
+                                            {isTimerRunning || isTimerPausing ? "In progress" : todayStats.sessions}
+                                        </div>
                                         <div className="text-xs text-muted-foreground">Sessions</div>
                                     </div>
-                                    <div>
-                                        <div className="text-2xl font-bold text-foreground">{todayStats.subjects}</div>
-                                        <div className="text-xs text-muted-foreground">Subjects</div>
-                                    </div>
                                 </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Weekly Stats */}
-                        <Card className="border-border">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <BarChart3 className="w-5 h-5" />
-                                    Weekly Stats
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid grid-cols-1 gap-3 text-center">
-                                    <div>
-                                        <div className="text-xl font-bold text-foreground">{weeklyStats.totalHours}h</div>
-                                        <div className="text-xs text-muted-foreground">Total this week</div>
-                                    </div>
-                                    <div>
-                                        <div className="text-xl font-bold text-foreground">{weeklyStats.avgPerDay}h</div>
-                                        <div className="text-xs text-muted-foreground">Average per day</div>
-                                    </div>
-                                    <div>
-                                        <div className="text-xl font-bold text-foreground">{weeklyStats.sessions}</div>
-                                        <div className="text-xs text-muted-foreground">Total sessions</div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {/* Subject Breakdown */}
-                        <Card className="border-border">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <TrendingUp className="w-5 h-5" />
-                                    Today's Subjects
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {subjectBreakdown.length === 0 ? (
-                                    <p className="text-sm text-muted-foreground text-center py-4">
-                                        No study sessions today yet
-                                    </p>
-                                ) : (
-                                    <div className="space-y-3">
-                                        {subjectBreakdown.map((item, index) => (
-                                            <div key={index} className="flex justify-between items-center">
-                                                <span className="text-sm font-medium text-foreground">{item.subject}</span>
-                                                <Badge variant="secondary">{item.hours}h</Badge>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
                             </CardContent>
                         </Card>
 
