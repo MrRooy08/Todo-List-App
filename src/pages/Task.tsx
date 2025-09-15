@@ -1,5 +1,5 @@
 
-import {useState} from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -13,16 +13,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  BookOpen,Plus, Search, 
+  BookOpen, Plus, Search,
   MoreVertical
 } from "lucide-react"
 import Header from "@/_components/Header"
 import TaskList from "@/_components/tasks/TaskList"
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState } from "../store/store"
-import { addTask} from "../slice/TaskSlice";
+import { addTask } from "../slice/TaskSlice";
 import type { Task } from "../slice/TaskSlice";
-import { dateToString} from "../lib/dateUtils";
+import { dateToInputValue } from "../lib/dateUtils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,6 +89,20 @@ export default function Task() {
       })
     );
     setIsAddDialogOpen(false)
+    resetAddTaskForm();
+  }
+
+
+  const resetAddTaskForm = () => {
+    setNewTask({
+      title: "",
+      subject: "",
+      priority: "",
+      dueDate: new Date(),
+      type: "",
+      estimatedHours: 1,
+      listStep: [],
+    })
   }
 
   return (
@@ -175,7 +189,6 @@ export default function Task() {
             </div>
           </div>
         </div>
-
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogContent className="sm:max-w-[500px]">
             <DialogHeader>
@@ -191,22 +204,18 @@ export default function Task() {
                 <Input
                   id="title"
                   value={newTask.title}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setNewTask({ ...newTask, title: e.target.value })
-                  }
+                  onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                   placeholder="Enter task title..."
                 />
               </div>
+
               {/* Subject & Type */}
               <div className="grid grid-cols-2 gap-4">
-                {/* Subject */}
                 <div className="grid gap-2">
                   <Label htmlFor="subject">Subject</Label>
                   <Select
                     value={newTask.subject}
-                    onValueChange={(value: string) =>
-                      setNewTask({ ...newTask, subject: value })
-                    }
+                    onValueChange={(value) => setNewTask({ ...newTask, subject: value })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select subject" />
@@ -220,14 +229,12 @@ export default function Task() {
                     </SelectContent>
                   </Select>
                 </div>
-                {/* Type */}
+
                 <div className="grid gap-2">
                   <Label htmlFor="type">Type</Label>
                   <Select
                     value={newTask.type}
-                    onValueChange={(value: string) =>
-                      setNewTask({ ...newTask, type: value })
-                    }
+                    onValueChange={(value) => setNewTask({ ...newTask, type: value })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select type" />
@@ -245,14 +252,11 @@ export default function Task() {
 
               {/* Priority & Due Date */}
               <div className="grid grid-cols-2 gap-4">
-                {/* Priority */}
                 <div className="grid gap-2">
                   <Label htmlFor="priority">Priority</Label>
                   <Select
                     value={newTask.priority}
-                    onValueChange={(value: string) =>
-                      setNewTask({ ...newTask, priority: value })
-                    }
+                    onValueChange={(value) => setNewTask({ ...newTask, priority: value })}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select priority" />
@@ -265,20 +269,26 @@ export default function Task() {
                   </Select>
                 </div>
 
-                {/* Due Date */}
                 <div className="grid gap-2">
                   <Label htmlFor="dueDate">Due Date</Label>
                   <Input
                     id="dueDate"
-                    type="date"
+                    type="datetime-local"
                     value={
                       newTask.dueDate
-                        ? dateToString(newTask.dueDate)
+                        ? (() => {
+                          const date = typeof newTask.dueDate === "string" ? new Date(newTask.dueDate) : newTask.dueDate
+                          return (
+                            dateToInputValue(date) +
+                            "T" +
+                            String(date.getHours()).padStart(2, "0") +
+                            ":" +
+                            String(date.getMinutes()).padStart(2, "0")
+                          )
+                        })()
                         : ""
                     }
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setNewTask({ ...newTask, dueDate: new Date(e.target.value) })
-                    }
+                    onChange={(e) => setNewTask({ ...newTask, dueDate: new Date(e.target.value) })}
                   />
                 </div>
               </div>
@@ -292,17 +302,13 @@ export default function Task() {
                   min={1}
                   max={100}
                   value={newTask.estimatedHours}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setNewTask({
-                      ...newTask,
-                      estimatedHours: Number.parseInt(e.target.value),
-                    })
-                  }
+                  onChange={(e) => setNewTask({ ...newTask, estimatedHours: Number.parseInt(e.target.value) })}
                 />
               </div>
             </div>
+
             <DialogFooter>
-              <Button variant="outline" onClick={() => setIsAddDialogOpen(false)} className="cursor-pointer">
+              <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
                 Cancel
               </Button>
               <Button onClick={handleAddTask} disabled={!newTask.title || !newTask.subject} className="cursor-pointer">

@@ -83,8 +83,8 @@ function getDaysUntilDue(dueDate: Date) {
 export type TaskItemProps = {
     task: Task;
     isSelected?: boolean;
-    onComplete: (id: number) => void;
-    onDelete: (id: number) => void;
+    onComplete?: (id: number) => void;
+    onDelete?: (id: number) => void;
     onSelect?: (task: Task) => void;
     onContextMenu?: (e: MouseEvent, task: Task) => void;
 };
@@ -95,7 +95,7 @@ export default function TaskItem({
     onComplete,
     onDelete,
     onSelect,
-    onContextMenu,
+    onContextMenu
 }: TaskItemProps) {
     console.log(task)
     const daysUntilDue = getDaysUntilDue(task.dueDate);
@@ -117,7 +117,7 @@ export default function TaskItem({
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    onComplete(task.id);
+                                    onComplete?.(task.id);
                                 }}
                                 className={`mt-1 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${task.completed
                                     ? "bg-primary border-primary text-primary-foreground"
@@ -202,7 +202,7 @@ export default function TaskItem({
                                         <AlertDialogCancel>Hủy</AlertDialogCancel>
                                         <AlertDialogAction
                                             className="bg-destructive hover:bg-destructive/70 text-destructive-foreground"
-                                            onClick={() => onDelete(task.id)}
+                                            onClick={() => onDelete?.(task.id)}
                                         >
                                             Xoá
                                         </AlertDialogAction>

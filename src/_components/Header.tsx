@@ -15,20 +15,17 @@ function Header() {
                 <h1 className="text-xl font-bold text-foreground">StudySync</h1>
               </div>
               <nav className="hidden md:flex items-center gap-6">
-                <Link to="/dashboard" className="text-primary font-medium hover:text-foreground transition-colors">
-                  Dashboard
+                <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Tasks
                 </Link>
                 <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
                   Tasks
                 </Link>
-                <Link to="/schedule" className="text-primary font-medium hover:text-foreground transition-colors">
-                  Schedule
-                </Link>
-                <Link to="/analytics" className="text-primary font-medium hover:text-foreground transition-colors">
-                  Analytics
-                </Link>
                 <Link to="/time-tracker" className="text-primary font-medium hover:text-foreground transition-colors">
                   Time Tracker
+                </Link>
+                <Link to="/smart-schedule" className="text-primary font-medium hover:text-foreground transition-colors">
+                  Smart Schedule
                 </Link>
                 <Link to="/setting" className="text-primary font-medium hover:text-foreground transition-colors">
                   Setting

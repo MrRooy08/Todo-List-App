@@ -11,6 +11,8 @@ import { PersistGate } from 'redux-persist/integration/react'
 import { persistor } from './store/store.tsx'
 import Setting from './pages/Setting.tsx'
 import TimeTracker from './pages/TimeTracker.tsx'
+import SmartSchedule from './pages/SmartSchedule.tsx'
+
 
 const router = createBrowserRouter([
   {
@@ -31,6 +33,11 @@ const router = createBrowserRouter([
   {
     path: "/time-tracker",
     element: <TimeTracker />,
+    errorElement: <NotFoundPage />
+  },
+  {
+    path: "/smart-schedule",
+    element: <SmartSchedule />,
     errorElement: <NotFoundPage />
   }
 ]);
