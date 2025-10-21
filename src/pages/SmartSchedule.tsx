@@ -66,7 +66,7 @@ export default function EnergySmartScheduler() {
         }
     }
 
-    const findBestAvailableTime = (sessions: SchedulerSession[], targetDate: Date, currentTime: Date | null) => {
+    const findBestAvailableTime = (sessions: SchedulerSession[],currentTime: Date | null) => {
         const timeBuckets = getTimeBuckets(sessions)
         const sortedBuckets = timeBuckets.sort((a, b) => b.averageCompletedTasks - a.averageCompletedTasks)
 
@@ -105,7 +105,7 @@ export default function EnergySmartScheduler() {
             const now = new Date()
             const isToday = selectedDate.toDateString() === now.toDateString()
 
-            const bestTime = findBestAvailableTime(data.sessions, selectedDate, isToday ? now : null)
+            const bestTime = findBestAvailableTime(data.sessions, isToday ? now : null)
 
             if (bestTime) {
                 const deadlineDate = new Date(newTask.deadline)
@@ -334,7 +334,7 @@ export default function EnergySmartScheduler() {
                                         const selectedDate = new Date(newTask.deadline)
                                         const now = new Date()
                                         const isToday = selectedDate.toDateString() === now.toDateString()
-                                        const bestTime = findBestAvailableTime(data.sessions, selectedDate, isToday ? now : null)
+                                        const bestTime = findBestAvailableTime(data.sessions, isToday ? now : null)
 
                                         if (!bestTime) {
                                             return (

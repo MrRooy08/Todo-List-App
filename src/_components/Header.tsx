@@ -12,15 +12,13 @@ function Header() {
                 <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
                   <BookOpen className="w-5 h-5 text-primary-foreground" />
                 </div>
-                <h1 className="text-xl font-bold text-foreground">StudySync</h1>
+                <h1 className="text-xl font-bold text-foreground">
+                  <Link to="/">
+                    Todo App
+                  </Link>
+                </h1>
               </div>
               <nav className="hidden md:flex items-center gap-6">
-                <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
-                  Tasks
-                </Link>
-                <Link to="/task" className="text-primary font-medium hover:text-foreground transition-colors">
-                  Tasks
-                </Link>
                 <Link to="/time-tracker" className="text-primary font-medium hover:text-foreground transition-colors">
                   Time Tracker
                 </Link>

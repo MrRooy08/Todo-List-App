@@ -25,17 +25,17 @@ import { Checkbox } from "@/components/ui/checkbox"
 
 
 export default function TimeTrackerPage() {
-    const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+    const [selectedTask] = useState<Task | null>(null)
     const [isTimerRunning, setIsTimerRunning] = useState(false)
     const [isTimerPausing, setIsTimerPausing] = useState(false)
     const [initialTime, setInitialTime] = useState(15)
     const [currentTime, setCurrentTime] = useState(initialTime) // 15 seconds default for testing
     const [timerMode, setTimerMode] = useState("work")
-    const [dailyGoal, setDailyGoal] = useState(4 * 60)
+    const [dailyGoal] = useState(4 * 60)
     const [selectedTaskIds, setSelectedTaskIds] = useState<number[]>([])
     const [sessionStartTime, setSessionStartTime] = useState<number | null>(null)
     const sessionCompletedRef = useRef(false);
-    const [pausedTime, setPausedTime] = useState<number>(0)
+    const [, setPausedTime] = useState<number>(0)
     const [localSession, setLocalSession] = useState<{
         id: string;
         startTime: number;
@@ -388,7 +388,7 @@ export default function TimeTrackerPage() {
                                     </p>
                                 ) : (
                                     <div className="space-y-3">
-                                        {completedSessions.map((session: CompletedSession, index: number) => (
+                                        {completedSessions.map((session: CompletedSession) => (
                                             <div key={session.id} className="border rounded-lg">
                                                 <div className="flex items-center justify-between p-3">
                                                     <div className="space-y-1">

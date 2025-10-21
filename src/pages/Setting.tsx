@@ -39,11 +39,6 @@ function Setting() {
         color: "#3b82f6",
     })
 
-    const handleSubjectClick = (subject: Subject) => {
-        setEditingSubject(subject)
-        setNewSubject({ ...subject })
-        setIsSubjectDialogOpen(true)
-    }
     const subjects = useSelector((state: RootState) => {
         console.log('Redux state:', state)
         console.log('Subjects from state:', state.subjects)

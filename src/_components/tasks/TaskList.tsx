@@ -8,10 +8,9 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-    Plus,Trash2, X,
-    Calendar, ArrowRight, Star, CheckCircle2
+  Plus, Trash2, X,
+  Calendar, ArrowRight, Star, CheckCircle2
 } from "lucide-react"
-import { dateToInputValue } from "@/lib/dateUtils";
 import { useRef, useState, useEffect } from "react";
 import type { RootState } from "@/store/store";
 
@@ -26,15 +25,6 @@ interface ContextMenuState {
   y: number;
   task: Task | null;
 }
-
-const taskTypes = [
-  { value: "assignment", label: "Bài tập" },
-  { value: "project", label: "Đồ án" },
-  { value: "presentation", label: "Thuyết trình" },
-  { value: "report", label: "Báo cáo" },
-  { value: "homework", label: "Bài về nhà" },
-  { value: "exam", label: "Kiểm tra" },
-]
 
 export default function TaskList({
   tasks,
@@ -322,10 +312,8 @@ export default function TaskList({
                 <Input
                   type="datetime-local"
                   value={selectedTask.dueDate
-                    ? new Date(selectedTask.dueDate?.getTime() - (selectedTask.dueDate?.getTimezoneOffset() || 0) * 60000)
-                        .toISOString()
-                        .slice(0, 16)
-                    : ''
+                    ? new Date(selectedTask.dueDate).toISOString().slice(0, 16)
+                    : ""
                   }
                   onChange={(e) => {
                     const date = new Date(e.target.value);
